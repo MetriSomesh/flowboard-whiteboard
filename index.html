@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FlowBoard — Infinite-Canvas Whiteboard</title>
+  </head>
+  <body>
+    <canvas id="board-canvas" aria-label="FlowBoard infinite whiteboard canvas"></canvas>
+
+    <!-- Inline WYSIWYG text editor positioned over the active shape / sticky / text element -->
+    <textarea id="inline-editor" hidden spellcheck="true" aria-label="Edit element text"></textarea>
+
+    <!-- Live region for screen reader feedback on actions -->
+    <p id="status-live" role="status" class="sr-only"></p>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast" aria-hidden="true"></div>
+
+    <!-- Top Left: Brand + Quick File & History Toolbar -->
+    <header class="hud-top-left glass" role="toolbar" focusgroup="toolbar wrap" aria-label="File and history actions" aria-controls="board-canvas">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <strong>FlowBoard</strong>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <div role="group" aria-label="Undo and redo" class="tool-group">
+        <button type="button" class="icon-btn" id="btn-undo" aria-label="Undo" aria-disabled="true" title="Undo (Ctrl+Z / Cmd+Z)"></button>
+        <button type="button" class="icon-btn" id="btn-redo" aria-label="Redo" aria-disabled="true" title="Redo (Ctrl+Y / Cmd+Shift+Z)"></button>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <div role="group" aria-label="Templates and files" class="tool-group">
+        <button type="button" class="icon-btn text-chip" id="btn-templates" aria-label="Insert diagram template" title="Insert diagram template"></button>
+        <button type="button" class="icon-btn" id="btn-open-json" aria-label="Open FlowBoard JSON file" title="Open .flowboard.json"></button>
+        <button type="button" class="icon-btn" id="btn-save-json" aria-label="Save FlowBoard JSON file" title="Save .flowboard.json"></button>
+      </div>
+    </header>
+
+    <!-- Top Center: Primary Drawing & Diagram Toolbar -->
+    <nav class="hud-top-center glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Drawing tools" aria-controls="board-canvas">
+      <div role="group" aria-label="Navigation" class="tool-group">
+        <button type="button" class="tool-btn" data-tool="select" aria-pressed="true" aria-label="Select (V)" title="Select (V / 1)"></button>
+        <button type="button" class="tool-btn" data-tool="pan" aria-pressed="false" aria-label="Pan (H)" title="Pan (H / 2 or Space+Drag)"></button>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <div role="group" aria-label="Shapes and notes" class="tool-group">
+        <button type="button" class="tool-btn" data-tool="rect" aria-pressed="false" aria-label="Rectangle (R)" title="Rectangle (R / 3)"></button>
+        <button type="button" class="tool-btn" data-tool="ellipse" aria-pressed="false" aria-label="Ellipse (O)" title="Ellipse (O / 4)"></button>
+        <button type="button" class="tool-btn" data-tool="diamond" aria-pressed="false" aria-label="Diamond (D)" title="Diamond (D / 5)"></button>
+        <button type="button" class="tool-btn" data-tool="sticky" aria-pressed="false" aria-label="Sticky Note (N)" title="Sticky Note (N / 6)"></button>
+        <button type="button" class="tool-btn" data-tool="frame" aria-pressed="false" aria-label="Frame (F)" title="Frame Section (F)"></button>
+      </div>
+      <span role="separator" aria-orientation="vertical"></span>
+      <div role="group" aria-label="Connectors and ink" class="tool-group">
+        <button type="button" class="tool-btn" data-tool="arrow" aria-pressed="false" aria-label="Arrow Connector (A)" title="Smart Arrow Connector (A / 7)"></button>
+        <button type="button" class="tool-btn" data-tool="line" aria-pressed="false" aria-label="Line (L)" title="Line (L / 8)"></button>
+        <button type="button" class="tool-btn" data-tool="pen" aria-pressed="false" aria-label="Freehand Pen (P)" title="Freehand Pen (P / 9)"></button>
+        <button type="button" class="tool-btn" data-tool="highlighter" aria-pressed="false" aria-label="Highlighter (M)" title="Highlighter (M / 0)"></button>
+        <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" aria-label="Text (T)" title="Text Label (T)"></button>
+        <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" aria-label="Eraser (E)" title="Eraser (E)"></button>
+      </div>
+    </nav>
+
+    <!-- Top Right: Theme, Shortcuts & Export -->
+    <div class="hud-top-right glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Appearance and export">
+      <button type="button" class="icon-btn" id="btn-theme" aria-label="Toggle light or dark theme" aria-pressed="false" title="Toggle theme"></button>
+      <button type="button" class="icon-btn" id="btn-help" aria-label="Keyboard shortcuts" title="Shortcuts &amp; trackpad guide"></button>
+      <span role="separator" aria-orientation="vertical"></span>
+      <button type="button" class="primary-chip" id="btn-export" aria-label="Export to PNG or SVG">Export</button>
+    </div>
+
+    <!-- Contextual Left Inspector (Style & Selection Controls) -->
+    <aside class="inspector glass" id="inspector" aria-label="Element properties">
+      <div class="insp-section">
+        <span class="insp-label">Stroke</span>
+        <div class="swatch-row" id="stroke-swatches"></div>
+      </div>
+
+      <div class="insp-section" id="fill-section">
+        <span class="insp-label" id="fill-label">Fill</span>
+        <div class="swatch-row" id="fill-swatches"></div>
+      </div>
+
+      <div class="insp-section">
+        <span class="insp-label">Width</span>
+        <div class="seg-row" id="width-seg">
+          <button type="button" data-width="1.5">S</button>
+          <button type="button" data-width="2.5" class="active">M</button>
+          <button type="button" data-width="4.5">L</button>
+          <button type="button" data-width="8">XL</button>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <span class="insp-label">Line</span>
+        <div class="seg-row" id="style-seg">
+          <button type="button" data-style="solid" class="active">Solid</button>
+          <button type="button" data-style="dashed">Dash</button>
+          <button type="button" data-style="dotted">Dot</button>
+        </div>
+      </div>
+
+      <div class="insp-section" id="route-section" hidden>
+        <span class="insp-label">Connector</span>
+        <div class="seg-row" id="route-seg">
+          <button type="button" data-route="curved" class="active">Curve</button>
+          <button type="button" data-route="straight">Straight</button>
+        </div>
+      </div>
+
+      <div class="insp-section">
+        <div class="slider-header">
+          <span class="insp-label">Opacity</span>
+          <span class="mono-val" id="val-opacity">100%</span>
+        </div>
+        <input id="opt-opacity" type="range" min="15" max="100" step="5" value="100" aria-label="Opacity" />
+      </div>
+
+      <div class="insp-section" id="font-section">
+        <span class="insp-label">Text Size</span>
+        <div class="seg-row" id="font-seg">
+          <button type="button" data-font="13">S</button>
+          <button type="button" data-font="15" class="active">M</button>
+          <button type="button" data-font="20">L</button>
+          <button type="button" data-font="28">XL</button>
+        </div>
+      </div>
+
+      <div class="insp-section" id="actions-section" hidden>
+        <span class="insp-label">Actions</span>
+        <div class="action-grid">
+          <button type="button" class="mini-btn" id="btn-front" title="Bring to front">Front</button>
+          <button type="button" class="mini-btn" id="btn-back" title="Send to back">Back</button>
+          <button type="button" class="mini-btn" id="btn-duplicate" title="Duplicate (Cmd/Ctrl+D)">Clone</button>
+          <button type="button" class="mini-btn danger" id="btn-delete" title="Delete">Delete</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Left: Grid, Snap & Wheel/Trackpad Mode -->
+    <div class="hud-bottom-left glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Canvas display options">
+      <button type="button" class="chip-toggle" id="btn-grid" title="Cycle grid: Dots / Lines / None">Dots</button>
+      <button type="button" class="chip-toggle" id="btn-snap" aria-pressed="false" title="Toggle snap to grid (G)">Snap</button>
+      <button type="button" class="chip-toggle" id="btn-wheel" aria-pressed="false" title="Toggle mouse wheel behavior: Pan (Mac trackpad) vs Zoom (Mouse)">Pan</button>
+      <button type="button" class="chip-toggle" id="btn-minimap" aria-pressed="true" title="Toggle minimap">Map</button>
+      <button type="button" class="chip-toggle danger-hover" id="btn-clear" title="Clear board">Clear</button>
+    </div>
+
+    <!-- Bottom Right: Zoom Bar -->
+    <div class="hud-bottom-right glass" role="toolbar" focusgroup="toolbar wrap" aria-label="Zoom controls">
+      <button type="button" class="zoom-btn" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+      <button type="button" class="zoom-readout" id="btn-zoom-reset" aria-label="Reset zoom to 100%" title="Reset zoom (100%)">100%</button>
+      <button type="button" class="zoom-btn" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" class="icon-btn" id="btn-fit" aria-label="Fit content to screen" title="Fit to content (Shift+1)"></button>
+    </div>
+
+    <!-- Hidden file input for opening .flowboard.json -->
+    <input type="file" id="file-open-input" accept=".json,.flowboard.json,application/json" hidden />
+
+    <!-- Native Modal: Export PNG / SVG -->
+    <dialog id="export-dialog" closedby="any" aria-labelledby="export-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="export-title">Export Board</h1>
+          <form method="dialog">
+            <button type="submit" class="btn-ghost">Close</button>
+          </form>
+        </div>
+
+        <div class="export-preview-wrap">
+          <div id="export-preview" class="export-preview" aria-label="Export preview"></div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Format</label>
+            <div class="seg-row" id="exp-format">
+              <button type="button" data-val="png" class="active">PNG Image</button>
+              <button type="button" data-val="svg">SVG Vector</button>
+            </div>
+          </div>
+
+          <div class="form-row" id="exp-scale-row">
+            <label>Resolution</label>
+            <div class="seg-row" id="exp-scale">
+              <button type="button" data-val="1">1×</button>
+              <button type="button" data-val="2" class="active">2× Retina</button>
+              <button type="button" data-val="3">3× Print</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Area</label>
+            <div class="seg-row" id="exp-scope">
+              <button type="button" data-val="all" class="active">All Content</button>
+              <button type="button" data-val="selection" id="exp-scope-sel">Selection</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Background</label>
+            <div class="seg-row" id="exp-bg">
+              <button type="button" data-val="theme" class="active">Theme</button>
+              <button type="button" data-val="white">White</button>
+              <button type="button" data-val="dark">Dark</button>
+              <button type="button" data-val="transparent">None</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="exp-grid">Include dot grid</label>
+            <input type="checkbox" id="exp-grid" class="check-input" />
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn-ghost" id="btn-copy-png">Copy PNG</button>
+          <button type="button" class="btn-primary" id="btn-do-export">Download PNG</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Native Modal: Templates Picker -->
+    <dialog id="templates-dialog" closedby="any" aria-labelledby="templates-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="templates-title">Insert Diagram Template</h1>
+          <form method="dialog">
+            <button type="submit" class="btn-ghost">Close</button>
+          </form>
+        </div>
+        <p class="dialog-sub">Templates are placed at the center of your current viewport so you can combine multiple diagrams on one infinite canvas.</p>
+        <div class="template-grid" id="template-list"></div>
+      </div>
+    </dialog>
+
+    <!-- Native Modal: Keyboard Shortcuts & Mac/Windows Guide -->
+    <dialog id="help-dialog" closedby="any" aria-labelledby="help-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="help-title">Shortcuts &amp; Controls</h1>
+          <form method="dialog">
+            <button type="submit" class="btn-ghost">Close</button>
+          </form>
+        </div>
+        <div class="shortcut-grid" id="shortcut-list"></div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
